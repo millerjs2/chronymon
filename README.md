@@ -1,5 +1,20 @@
 # chronymon
 
+> **This branch, `netclock`, is a fork for the PC Engines APU2 series** (the
+> apu2e0 boards), built for the NetClock time servers: each runs chronyd on a
+> PTP hardware clock disciplined by a GNSS receiver. It exists because those
+> units need two things upstream does not have, and it is not a release.
+>
+> It is upstream chronymon 1.5.2-dev1 (`58a981e`) plus two commits:
+>
+> - **power logging**: `CHRONYMOND_POWER` records the SoC's power from a
+>   sysfs file (the `fam15h_power` driver), averaged, in `power_sample`, and
+>   the Temperature page charts it;
+> - **a light theme**, beside the dark one, chosen by the system or the nav.
+>
+> The units' own setup is not in this repository. Upstream is
+> [charlieh0tel/chronymon](https://github.com/charlieh0tel/chronymon).
+
 Records chronyd's tracking and source statistics in SQLite and charts
 them in a browser.
 
