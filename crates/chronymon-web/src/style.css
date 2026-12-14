@@ -1,8 +1,31 @@
-:root {
+/* Two palettes, dark by default: theme.js sets data-theme on the html
+   element to the reader's choice, or the system's.  The charts read
+   these too (cssColor), so a chart's colors are the page's. */
+:root, :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #14161a; --panel: #1d2026; --line: #2b3038;
   --text: #e6e8eb; --dim: #8b929c;
-  --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --accent: #38bdf8;
+  --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --accent: #38bdf8; --violet: #a78bfa;
+  --on-accent: #07121a; --button: #262b33; --button-hover: #3d4452;
+  --live-bg: #14532d; --stale-bg: #422006; --down-bg: #450a0a;
+  --source-1: #38bdf8; --source-2: #fbbf24; --source-3: #a78bfa; --source-4: #2dd4bf;
+  --source-5: #fb923c; --source-6: #e2e8f0; --source-7: #84cc16; --source-8: #f472b6;
+  --envelope: #0e7490; --logged: #7dd3fc80; --band-bad: #f871711f; --band-warn: #fbbf241f;
+  --curve: #c084fc;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f7; --panel: #ffffff; --line: #d5dae1;
+  --text: #1b1f24; --dim: #5b6470;
+  --ok: #15803d; --warn: #a16207; --bad: #b91c1c; --accent: #0369a1; --violet: #6d28d9;
+  --on-accent: #ffffff; --button: #e9ecf0; --button-hover: #9aa3b0;
+  --live-bg: #dcfce7; --stale-bg: #fef3c7; --down-bg: #fee2e2;
+  --source-1: #0369a1; --source-2: #a16207; --source-3: #6d28d9; --source-4: #0f766e;
+  --source-5: #c2410c; --source-6: #334155; --source-7: #4d7c0f; --source-8: #be185d;
+  --envelope: #7dd3fc; --logged: #0369a180; --band-bad: #dc26261f; --band-warn: #d977061f;
+  --curve: #7e22ce;
+}
+:root {
   --font: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
 }
 * { box-sizing: border-box; }
@@ -51,18 +74,18 @@ h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; color: var(--dim);
 .problems { display: flex; flex-wrap: wrap; gap: 6px 8px; }
 .pill { padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 #age { min-width: 18ch; font-variant-numeric: tabular-nums; }
-.live { background: #14532d; color: var(--ok); }
-.stale { background: #422006; color: var(--warn); }
-.down { background: #450a0a; color: var(--bad); }
+.live { background: var(--live-bg); color: var(--ok); }
+.stale { background: var(--stale-bg); color: var(--warn); }
+.down { background: var(--down-bg); color: var(--bad); }
 
 /* Controls */
 .controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
 button, select {
-  background: #262b33; color: var(--text); border: 1px solid var(--line);
+  background: var(--button); color: var(--text); border: 1px solid var(--line);
   border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer;
 }
-button:hover, select:hover { border-color: #3d4452; }
-button[aria-pressed="true"] { background: var(--accent); color: #07121a; border-color: var(--accent); }
+button:hover, select:hover { border-color: var(--button-hover); }
+button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .grow { flex: 1; }
 /* A line's name in a chart's title, a button that hides and shows it:
    dimmed and struck through while hidden. */
@@ -116,6 +139,7 @@ footer { grid-column: 1 / -1; color: var(--dim); font-size: 11px; }
 .nav a { color: var(--dim); text-decoration: none; padding: 4px 10px;
          border-radius: 4px; border: 1px solid transparent; }
 .nav a:hover { color: var(--text); background: var(--bg); }
+.nav #theme { margin-left: auto; }
 .nav a[aria-current] { color: var(--text); border-color: var(--line);
                        background: var(--bg); }
 

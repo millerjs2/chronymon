@@ -27,5 +27,7 @@ export default defineConfig({
   // large machine got there.
   workers: WORKERS,
   timeout: 60000,
-  use: { baseURL: FULL },
+  // Dark, as the pages were before they had a light theme; the light
+  // one is tested where it is chosen (pages.spec.mjs, Theme).
+  use: { baseURL: FULL, colorScheme: "dark" },
 });

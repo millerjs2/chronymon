@@ -461,6 +461,11 @@ Journal, Distribution, Kiosk.
   readings over each interval and leaves out those far from the median.
   `fam15h_power`'s crit of 6 W is the driver's default.
 
+- The pages are dark or light: the system's choice unless the nav's
+  toggle picks one, kept in local storage.  The colors are the stylesheet's
+  variables, which the charts read as they are drawn, so the toggle reloads
+  the page to redraw them.
+
 ## Later
 
 - smartclock-sensord's ambient readings.

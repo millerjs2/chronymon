@@ -1696,3 +1696,23 @@ test("Hosts: ntp: half an hour since the last update, the server only missing po
   await expect(page.locator("#status .stat", { hasText: "last update" })).toContainText(/^3\d min ago/);
   await expect(page.locator("#status .stat.warn")).toHaveCount(0);
 });
+
+test.describe("Theme", () => {
+  test.use({ colorScheme: "light" });
+
+  test("the system's light theme, the charts in it, and the nav's toggle", async ({ page }) => {
+    await page.goto("/temperature?last=86400");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(charts(page).first()).toBeVisible();
+    // The charts take their colors from the stylesheet as they are drawn.
+    expect(await page.evaluate(() => TRACE)).toBe("#0369a1");
+    await page.locator("nav #theme").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("nav #theme")).toHaveText("Light");
+    expect(await page.evaluate(() => TRACE)).toBe("#38bdf8");
+    await expect(charts(page).first()).toBeVisible();
+    // The reader's choice holds across pages, whatever the system says.
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+});

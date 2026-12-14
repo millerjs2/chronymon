@@ -93,6 +93,14 @@ chronyd's logs and PID file.
 Set `CHRONYMON_WEB_LISTEN=0.0.0.0:8323` in `/etc/default/chronymon-web`
 and restart it.  The view is read-only and asks for no password.
 
+## Theme
+
+The pages are dark or light.  They take the system's choice unless the
+nav's toggle picks one, kept in this browser's local storage.  The
+toggle reloads the page, since a chart takes its colors as it is drawn.
+The kiosk takes the system's choice, or the one stored in its browser.
+The colors are the variables at the top of `style.css`.
+
 ## Kiosk
 
 `http://<host>:8323/kiosk` is one screen for an unattended landscape

@@ -49,12 +49,13 @@ static KIOSK_SERVED: LazyLock<String> = LazyLock::new(|| inlined(KIOSK));
 
 /// What `inlined` replaces: each tag, and the element and text it
 /// becomes.
-const INLINED: [(&str, &str, &str); 3] = [
+const INLINED: [(&str, &str, &str); 4] = [
     (
         "<link rel=\"stylesheet\" href=\"/style.css\">",
         "style",
         STYLE,
     ),
+    ("<script src=\"/theme.js\"></script>", "script", THEME),
     ("<script src=\"/common.js\"></script>", "script", COMMON),
     ("<script src=\"/charts.js\"></script>", "script", CHARTS),
 ];
@@ -70,6 +71,9 @@ fn inlined(page: &str) -> String {
 
 /// Shared by every page.
 const STYLE: &str = include_str!("style.css");
+
+/// Shared by every page: the theme, set before a page paints.
+const THEME: &str = include_str!("theme.js");
 /// The status strip, the range control and the lifecycle.
 const COMMON: &str = include_str!("common.js");
 /// Axes, stacks and event marks.
@@ -179,6 +183,7 @@ fn main() -> Result<()> {
             "/distribution" => Response::ok(HTML, DISTRIBUTION.to_owned()),
             "/kiosk" => Response::ok(HTML, KIOSK_SERVED.clone()),
             "/style.css" => Response::ok(CSS, STYLE.to_owned()),
+            "/theme.js" => Response::ok(JAVASCRIPT, THEME.to_owned()),
             "/common.js" => Response::ok(JAVASCRIPT, COMMON.to_owned()),
             "/charts.js" => Response::ok(JAVASCRIPT, CHARTS.to_owned()),
             "/api/about" => json(Ok(about(&cli))),

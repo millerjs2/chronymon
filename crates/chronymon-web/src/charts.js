@@ -522,8 +522,8 @@ const STACK_RIGHT = 32;
 
 // The colors every chart's axes are drawn in: the labels, then the grid
 // and ticks, recessive so the readings are seen first.
-const AXIS_INK = "#8b929c";
-const AXIS_RULE = "#2b3038";
+const AXIS_INK = cssColor("--dim");
+const AXIS_RULE = cssColor("--line");
 // An axis as every chart draws one.
 const AXIS = { stroke: AXIS_INK, grid: { stroke: AXIS_RULE }, ticks: { stroke: AXIS_RULE } };
 // uPlot's own time axis height, for its own font.
@@ -639,12 +639,12 @@ function ranged(chart) {
 // The trace colors, named once.  Both the plot and the things that say
 // which line is which read them from here, because a key that disagrees
 // with the lines is worse than no key.
-const TRACE = "#38bdf8";
-const MATE = "#fbbf24";
+const TRACE = cssColor("--accent");
+const MATE = cssColor("--warn");
 // One color per source on the overlay charts, none of them an event's.
-const SOURCE_COLORS = ["#38bdf8", "#fbbf24", "#a78bfa", "#2dd4bf", "#fb923c", "#e2e8f0", "#84cc16", "#f472b6"];
+const SOURCE_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => cssColor(`--source-${n}`));
 // The envelope behind a line: each bucket's lowest and highest.
-const ENVELOPE = "#0e7490";
+const ENVELOPE = cssColor("--envelope");
 
 // `/api/history` for `columns` of `table` over the range, for `source`
 // when given.
@@ -709,7 +709,7 @@ const spanOf = (reads) => ({
 
 // How a line from chronyd's log is drawn beside the protocol's: dimmer
 // and dashed, since it is to the second and four significant digits.
-const LOGGED = "#7dd3fc80";
+const LOGGED = cssColor("--logged");
 const LOGGED_DASH = [5, 4];
 const LOGGED_NAME = "from chronyd's log";
 
@@ -1168,7 +1168,7 @@ function markAt(u, marks, bands) {
 // or on its local reference, shaded behind the lines in the red the
 // strip says unsynchronized in, faintly, as the time axis's own state
 // rather than an event at an instant.
-const NOT_SYNCHRONIZED_BAND = "#f871711f";
+const NOT_SYNCHRONIZED_BAND = cssColor("--band-bad");
 
 // What a band says of chronyd, by the read's list of its spans.
 const NOT_SYNCHRONIZED_TEXTS = {
@@ -1187,7 +1187,7 @@ const notSynchronizedBands = (got) =>
 // without a fix or gpsd unreachable, shaded as not synchronized is; a
 // pulse flapping in the amber of a warning.
 const MISSING_BAND = NOT_SYNCHRONIZED_BAND;
-const FLAPPING_BAND = "#fbbf241f";
+const FLAPPING_BAND = cssColor("--band-warn");
 
 // The spans the journal records, by the event starting one: the event
 // ending it, what the band says, and its color.  The daemon journals no
@@ -1387,15 +1387,15 @@ function dots(u, seriesIdx) {
 
 // The scatter's colors: the dots, and the linear and quadratic fits
 // over them.
-const DOT_COLOR = "#38bdf8";
-const FIT_COLOR = "#fbbf24";
-const CURVE_COLOR = "#c084fc";
+const DOT_COLOR = cssColor("--accent");
+const FIT_COLOR = cssColor("--warn");
+const CURVE_COLOR = cssColor("--curve");
 // Points a fitted curve is drawn through, its width, and the outline's
 // on either side of it, in CSS pixels, and color: the panel's.
 const CURVE_SAMPLES = 64;
 const CURVE_WIDTH = 2;
 const CURVE_OUTLINE_WIDTH = 1.5;
-const CURVE_OUTLINE = "#1d2026";
+const CURVE_OUTLINE = cssColor("--panel");
 
 // A scatter of `pairs` in `host`, `x` and `y` each `{ name }`, with
 // `fits` drawn over it, each `{ name, color, value }`, `value` the

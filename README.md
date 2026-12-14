@@ -68,7 +68,9 @@ To build the package yourself, with
 
    then `sudo systemctl restart chronymond`.
 
-The charts are at `http://localhost:8323/`.
+The charts are at `http://localhost:8323/`.  The pages are light or dark:
+the system's choice, unless the toggle in the nav picks one, which the
+browser keeps ([theme](docs/how-it-works.md#theme)).
 
 ## How it works
 
