@@ -453,6 +453,14 @@ Journal, Distribution, Kiosk.
 - License MIT OR Apache-2.0; the copied smartclock files are
   relicensed by their author.
 
+- The SoC's power comes from a sysfs file the daemon reads (`--power`,
+  schema 11, `power_sample`), not from chronyd, and charts beside the
+  tempcomp readings.  It is package power, not a temperature, and not an
+  input to the clock.  The driver's `power1_average` is measured inside
+  each read, over a 10 ms window, so the daemon averages a second's
+  readings over each interval and leaves out those far from the median.
+  `fam15h_power`'s crit of 6 W is the driver's default.
+
 ## Later
 
 - smartclock-sensord's ambient readings.

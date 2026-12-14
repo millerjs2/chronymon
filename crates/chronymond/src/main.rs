@@ -35,6 +35,7 @@ use crate::gpsd::Address as GpsdAddress;
 use crate::gpsd::Gpsd;
 use crate::ingest::Ingest;
 use crate::lifecycle::Host;
+use crate::power::Power;
 use crate::pps::Device as PpsDevice;
 use crate::pps::Pps;
 
@@ -45,6 +46,7 @@ mod gpsd;
 mod host;
 mod ingest;
 mod lifecycle;
+mod power;
 mod pps;
 mod time;
 
@@ -129,6 +131,21 @@ struct Cli {
     /// by default.
     #[arg(long, env = "CHRONYMOND_GPSD")]
     gpsd: Option<GpsdAddress>,
+
+    /// A sysfs file reporting the `SoC`'s power in microwatts, such as the
+    /// `fam15h_power` driver's `power1_average`, recorded in watts.  None
+    /// by default.
+    #[arg(long, env = "CHRONYMOND_POWER")]
+    power: Option<PathBuf>,
+
+    /// Seconds of readings of `CHRONYMOND_POWER` averaged into each record.
+    #[arg(
+        long,
+        env = "CHRONYMOND_POWER_INTERVAL",
+        default_value = "10",
+        value_parser = positive_seconds
+    )]
+    power_interval: Duration,
 
     /// chronyd's PID file, which tells a restart or a crash.
     #[arg(
@@ -281,6 +298,8 @@ struct Daemon<'a> {
     pps: Pps,
     /// gpsd's receivers, if watched.
     gpsd: Option<Gpsd>,
+    /// The `SoC`'s power, if watched.
+    power: Option<Power>,
     /// The clock's steps, told from its readings poll to poll.
     steps: Steps,
     /// chronyd's state as last told in the daemon's log; none before
@@ -404,6 +423,9 @@ impl Daemon<'_> {
             if let Some(gpsd) = self.gpsd.as_mut() {
                 gpsd.poll(batch, at)?;
             }
+            if let Some(power) = self.power.as_mut() {
+                power.poll(batch, at)?;
+            }
             let now: Vec<Trouble> = self
                 .pps
                 .troubles()
@@ -467,6 +489,11 @@ fn run(cli: &Cli) -> Result<()> {
         None => None,
     };
 
+    let power = cli.power.clone().map(|path| {
+        eprintln!("chronymond: watching power at {}", path.display());
+        Power::new(path, cli.power_interval)
+    });
+
     let (stop, stopped) = mpsc::channel();
     let mut signals = Signals::new([SIGTERM, SIGINT]).context("watching for signals")?;
     thread::Builder::new()
@@ -509,6 +536,7 @@ fn run(cli: &Cli) -> Result<()> {
         collector,
         pps,
         gpsd,
+        power,
         steps: Steps::default(),
         state: None,
         troubles: None,

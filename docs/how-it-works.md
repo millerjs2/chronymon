@@ -242,6 +242,22 @@ answers again.
 The Refclocks page charts each receiver's satellites used and seen,
 PDOP and TDOP, and shades the spans without a fix and with gpsd down.
 
+## Power
+
+`CHRONYMOND_POWER` names a sysfs file that reports the SoC's power in
+microwatts, such as the `fam15h_power` driver's `power1_average`.  The
+driver measures that value inside the read, over a 10 ms window
+(`power1_average_interval`, in milliseconds), so one read can miss an
+update of the driver's energy count and come back near zero, or catch a
+catch-up and come back high.  chronymond therefore reads the file every
+second, and every `CHRONYMOND_POWER_INTERVAL` seconds (10 by default)
+records in `power_sample` the mean of those readings in watts, leaving
+out any reading more than 10% from the interval's median.  The
+Temperature page charts it on the same time axis as the tempcomp
+readings.  It is the package's power, not a temperature, and chronyd
+does not use it.  A file that cannot be read is said once on stderr and
+leaves a gap; a read that works again is said so.
+
 ## Now wrong
 
 What the PPS and gpsd watchers find wrong now, the spans they have

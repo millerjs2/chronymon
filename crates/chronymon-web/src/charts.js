@@ -77,6 +77,7 @@ const LABELS = {
   // sensor's: a thermal zone gives millidegrees Celsius.
   "tempcomp_sample.temperature": ["Temperature, as the sensor reads it", 1],
   "tempcomp_sample.compensation": ["Compensation, ppm", 1],
+  "power_sample.watts": ["Power, W", 1],
 };
 
 // Hover text by `table.column`: what each is, from chronyc's
@@ -109,6 +110,8 @@ const HINTS = {
     "The value read from tempcomp's sensor file, in its own unit (tempcomp.log, Temp.).",
   "tempcomp_sample.compensation":
     "The frequency correction tempcomp applied for that temperature (tempcomp.log, Comp.).",
+  "power_sample.watts":
+    "The SoC's power, the mean of the driver's readings over each CHRONYMOND_POWER_INTERVAL, in watts.",
 };
 
 // Columns whose axis is linear near zero and logarithmic beyond: an

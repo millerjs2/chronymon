@@ -59,7 +59,12 @@ To build the package yourself, with
      ([gpsd](docs/how-it-works.md#gpsd));
    - set `CHRONYMOND_PPS` to the PPS device, `/dev/ppsN` or
      `/dev/ptpN`, to journal missed pulses
-     ([PPS edges](docs/how-it-works.md#pps-edges)).
+     ([PPS edges](docs/how-it-works.md#pps-edges));
+   - set `CHRONYMOND_POWER` to a sysfs file that reports the SoC's power
+     in microwatts, such as the `fam15h_power` driver's `power1_average`,
+     to chart it on the Temperature page.  It is read every second and
+     averaged over `CHRONYMOND_POWER_INTERVAL` seconds, 10 by default
+     ([Power](docs/how-it-works.md#power)).
 
    then `sudo systemctl restart chronymond`.
 

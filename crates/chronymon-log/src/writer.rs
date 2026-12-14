@@ -535,6 +535,15 @@ impl Batch<'_> {
         Ok(())
     }
 
+    /// Record the `SoC`'s power, `watts`, as of `at`.
+    pub fn power(&self, at: Timestamp, watts: f64) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO power_sample (at, watts) VALUES (?1, ?2)",
+            params![to_stored(at)?, watts],
+        )?;
+        Ok(())
+    }
+
     /// Record the daemon's view of chronyd as of `at`.
     pub fn status(
         &self,
@@ -935,6 +944,7 @@ mod tests {
     use super::*;
     use crate::schema::GNSS;
     use crate::schema::POLL_INTERVAL;
+    use crate::schema::POWER;
     use crate::schema::PULSE_INDEX;
 
     fn schema_version(log: &Log) -> i64 {
@@ -1167,6 +1177,34 @@ mod tests {
         log.write(|batch| batch.poll_interval(Timestamp::UNIX_EPOCH, 1.0))
             .expect("written");
         let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn adds_power_to_schema_10() {
+        let directory =
+            std::env::temp_dir().join(format!("chronymon-log-v10-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("a directory");
+        let path = directory.join("test.sqlite");
+        let _ = std::fs::remove_file(&path);
+        {
+            let log = Log::open(&path).expect("created");
+            log.connection
+                .execute_batch(
+                    "DROP TABLE power_sample;
+                     UPDATE meta SET value = '10' WHERE key = 'schema_version';",
+                )
+                .expect("downgraded");
+        }
+        let mut log = Log::open(&path).expect("migrated");
+        assert_eq!(schema_version(&log), VERSION);
+        const { assert!(VERSION >= POWER) };
+        let at = Timestamp::new(1_800_000_000, 0).expect("in range");
+        log.write(|batch| batch.power(at, 6.5)).expect("written");
+        let rows: i64 = log
+            .connection
+            .query_row("SELECT COUNT(*) FROM power_sample", [], |row| row.get(0))
+            .expect("counted");
+        assert_eq!(rows, 1);
     }
 
     #[test]

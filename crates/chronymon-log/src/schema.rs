@@ -14,7 +14,7 @@ use chronymon_control::report::ReferenceId;
 /// Bumped when the tables change shape, or what a column holds.  The
 /// daemon refuses a database of a later version rather than write into
 /// what it does not understand.
-pub const VERSION: i64 = 10;
+pub const VERSION: i64 = 11;
 
 /// The first schema with chronyd's log files' tables.  A database of
 /// schema 1 gains them, empty, on open: no migration but `TABLES`.
@@ -250,6 +250,11 @@ pub const TEMPCOMP_FROM_FIRST: i64 = 9;
 /// few lookups in it, not a read of every sample.  An older database
 /// gains it on open: no migration but `TABLES`.
 pub const PULSE_INDEX: i64 = 10;
+
+/// The first schema with `power_sample`, the `SoC`'s power as a sysfs
+/// file reports it, a row each interval.  An older database gains it,
+/// empty, on open: no migration but `TABLES`.
+pub const POWER: i64 = 11;
 
 /// A `tempcomp_since` for an older database with a `tempcomp` line
 /// recorded and none: its first daemon start.
@@ -626,6 +631,14 @@ pub(crate) const TABLES: &str = r"
     ) STRICT;
     CREATE INDEX IF NOT EXISTS gnss_device ON gnss(device, at);
     CREATE INDEX IF NOT EXISTS gnss_at ON gnss(at);
+
+    -- The `SoC`'s power, from a sysfs file in microwatts (CHRONYMOND_POWER),
+    -- as watts: a row each interval, not on change, so a hole is a gap.
+    CREATE TABLE IF NOT EXISTS power_sample (
+        at    INTEGER NOT NULL,
+        watts REAL    NOT NULL
+    ) STRICT;
+    CREATE UNIQUE INDEX IF NOT EXISTS power_sample_at ON power_sample (at);
 
     -- How far each log file has been read, by inode, which survives
     -- logrotate's renames: a file grown since is read from here, one of

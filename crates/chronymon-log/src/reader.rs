@@ -116,6 +116,8 @@ pub enum Table {
     TempcompSample,
     /// What gpsd says of each receiver.
     Gnss,
+    /// The `SoC`'s power, from `power_sample`, in watts.
+    Power,
 }
 
 /// Which source's rows a per-source table is asked for: by the
@@ -140,7 +142,7 @@ impl Key {
 
 impl Table {
     /// Every chartable table.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Tracking,
         Self::SourceSample,
         Self::SourceStats,
@@ -152,6 +154,7 @@ impl Table {
         Self::RefclockSample,
         Self::TempcompSample,
         Self::Gnss,
+        Self::Power,
     ];
 
     /// Its name, as the schema and the web view's requests have it.
@@ -168,6 +171,7 @@ impl Table {
             Self::RefclockSample => "refclock_sample",
             Self::TempcompSample => "tempcomp_sample",
             Self::Gnss => "gnss",
+            Self::Power => "power_sample",
         }
     }
 
@@ -190,7 +194,7 @@ impl Table {
     /// The column naming whose a row is, for a per-source table.
     pub const fn key(self) -> Option<&'static str> {
         match self {
-            Self::Tracking | Self::LogTracking | Self::TempcompSample => None,
+            Self::Tracking | Self::LogTracking | Self::TempcompSample | Self::Power => None,
             Self::SourceSample | Self::SourceStats | Self::NtpSample | Self::Selection => {
                 Some("source_id")
             }
@@ -319,6 +323,7 @@ impl Table {
                 "vdop",
                 "tdop",
             ],
+            Self::Power => &["watts"],
         }
     }
 

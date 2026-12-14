@@ -23,7 +23,7 @@
 
 <div class="panel">
   <div class="controls">
-    <h2>Temperature, from tempcomp.log</h2>
+    <h2>Temperature, from tempcomp.log, and power</h2>
     <span class="grow"></span>
     <span id="ranges"></span>
   </div>
@@ -71,6 +71,9 @@ const TEMPCOMP = "tempcomp_sample";
 // The clock's frequency, from the protocol where the daemon was running
 // and from tracking.log where it was not.
 const FREQUENCY = { table: "tracking", columns: ["frequency"], fill: { table: "log_tracking", columns: ["frequency"] } };
+
+// The SoC's power, when the daemon watches it (CHRONYMOND_POWER); on the same grid as the temperature.
+const POWER = { table: "power_sample", columns: ["watts"] };
 
 // Why there may be nothing: tempcomp's readings are only in chronyd's
 // log.
@@ -322,11 +325,13 @@ async function readAndDraw(signal, moved) {
   // On the temperature's grid, so the two pair by bucket.
   const frequency = await readHistory(signal, FREQUENCY.table, FREQUENCY.columns, null, FREQUENCY.fill,
     boundsOf(temperature));
+  const power = await readHistory(signal, POWER.table, POWER.columns, null, null, boundsOf(temperature));
   const drawn = [
     ...chartsOf(TEMPCOMP, temperature.plots).map((d) => ({ ...d, x: temperature.at })),
     ...filledCharts("tracking", frequency, { frequency: "frequency" }).map((d) => ({ ...d, x: frequency.at })),
+    ...chartsOf(POWER.table, power.plots).map((d) => ({ ...d, x: power.at })),
   ];
-  drawStack(stack, { x: [], span: spanOf([temperature, frequency]), drawn }, "no temperature readings in this range");
+  drawStack(stack, { x: [], span: spanOf([temperature, frequency, power]), drawn }, "no temperature readings in this range");
   // The fit reads every update in the range, a scan as long as the
   // history's, so it waits as long; and says it is working, if it is
   // slow enough to notice, over the scatter it will replace.
