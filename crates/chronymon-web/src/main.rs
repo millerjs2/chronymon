@@ -20,6 +20,7 @@ use serde_json::Value;
 use serde_json::json;
 
 mod api;
+mod gpsd;
 mod tempcomp;
 
 /// The pages, built in rather than read from disk: one file to install,
@@ -38,6 +39,9 @@ const TEMPERATURE: &str = include_str!("temperature.html");
 const JOURNAL: &str = include_str!("journal.html");
 /// Percentiles and histograms over a range.
 const DISTRIBUTION: &str = include_str!("distribution.html");
+/// The GNSS Status page: gpsd's newest reports, live, and each receiver's
+/// fix, satellites and dilutions over a range, from the database.
+const GNSS: &str = include_str!("gnss.html");
 /// One screen for an unattended display: the clock's state in large
 /// type and its history, with nothing to click; or other pages in turn.
 const KIOSK: &str = include_str!("kiosk.html");
@@ -105,6 +109,12 @@ struct Cli {
     /// change here (0.0.0.0:8323) or an SSH tunnel, not an accident.
     #[arg(long, env = "CHRONYMON_WEB_LISTEN", default_value = "127.0.0.1:8323")]
     listen: String,
+
+    /// gpsd to read live for the GNSS Status page, `host[:port]`, port
+    /// 2947 by default.  One connection, read only, its newest reports
+    /// held in memory and never stored.  Unset, the page says so.
+    #[arg(long, env = "CHRONYMON_WEB_GPSD", value_parser = gpsd::address)]
+    gpsd: Option<String>,
 }
 
 /// The first year of the project's copyright.
@@ -170,6 +180,7 @@ fn main() -> Result<()> {
         cli.database.display()
     );
     let listen = cli.listen.clone();
+    let live = gpsd::Live::new(cli.gpsd.as_deref());
     chronymon_http::serve(&listen, move |target| {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let database = &cli.database;
@@ -181,6 +192,7 @@ fn main() -> Result<()> {
             "/temperature" => Response::ok(HTML, TEMPERATURE.to_owned()),
             "/journal" => Response::ok(HTML, JOURNAL.to_owned()),
             "/distribution" => Response::ok(HTML, DISTRIBUTION.to_owned()),
+            "/gnss" => Response::ok(HTML, GNSS.to_owned()),
             "/kiosk" => Response::ok(HTML, KIOSK_SERVED.clone()),
             "/style.css" => Response::ok(CSS, STYLE.to_owned()),
             "/theme.js" => Response::ok(JAVASCRIPT, THEME.to_owned()),
@@ -196,6 +208,7 @@ fn main() -> Result<()> {
             "/api/events" => json(api::events(database, query)),
             "/api/keys" => json(api::keys(database, query)),
             "/api/distribution" => json(api::distribution(database, query)),
+            "/api/gnss/live" => json(Ok(live.snapshot())),
             _ => Response::not_found(),
         }
     })?;
@@ -206,9 +219,16 @@ fn main() -> Result<()> {
 mod tests {
     use super::CHARTS;
     use super::COMMON;
+    use super::DISTRIBUTION;
     use super::INLINED;
+    use super::JOURNAL;
     use super::KIOSK;
+    use super::LIVE;
+    use super::REFCLOCKS;
+    use super::SOURCE;
+    use super::SOURCES;
     use super::STYLE;
+    use super::TEMPERATURE;
     use super::api;
     use super::inlined;
     use super::json;
@@ -258,5 +278,22 @@ mod tests {
         assert!(first.body.contains("no database"));
         assert_eq!(instance(&first.body).len(), 16);
         assert_eq!(instance(&status(nowhere).body), instance(&first.body));
+    }
+
+    /// Every page with a navigation bar links to the GNSS page, last in
+    /// the row, so a page added later cannot leave the tab out.
+    #[test]
+    fn every_nav_bar_ends_with_the_gnss_tab() {
+        for page in [
+            LIVE,
+            SOURCES,
+            SOURCE,
+            REFCLOCKS,
+            TEMPERATURE,
+            JOURNAL,
+            DISTRIBUTION,
+        ] {
+            assert!(page.contains("  <a href=\"/gnss\">GNSS Status</a>\n</nav>"));
+        }
     }
 }

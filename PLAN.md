@@ -161,11 +161,19 @@ The host's:
 | `chronymon-http` | lib | small synchronous HTTP server, smartclock's |
 | `chronymon-log` | lib | schema, `migrate()`, writer, reader, log parser |
 | `chronymond` | bin | poll, change and event detection, the one writer |
-| `chronymon-web` | bin | browser view, reading the database directly |
+| `chronymon-web` | bin | browser view, reading the database directly; one live gpsd read (`--gpsd`) for the GNSS Status page |
 
 - One writer, any number of readers.  The web view reads live state
   from the `status` row, written every poll and committed every
   commit interval; the daemon serves nothing.
+- One exception, for the GNSS Status page's live panel: the satellites
+  in the sky and the position are not stored.  chronymon-web holds one
+  read-only WATCH connection to gpsd (`--gpsd`, unset by default) and
+  keeps the newest TPV and satellite-list SKY per device in memory, for
+  `/api/gnss/live`.  Nothing from it reaches the database, so a reader
+  of the database never sees it, and a restart loses it until gpsd
+  reports again.  Age is from the server's receipt time; gpsd's own
+  SKY time is not trusted (a surveyed receiver's SKY carried 2019).
 - The daemon commits in batches, every 30 s by default
   (`--commit-interval`), each poll's write a savepoint in the batch.
   Measured on a Raspberry Pi 3B+ (1.4.4, 1 s polls, PPS and gpsd): per
@@ -272,7 +280,7 @@ any whose label would print over zero's or another's: a step of
 seconds beside nanoseconds put the threshold a few pixels from zero.
 
 Pages: Live, Sources and each source's own, Refclocks, Temperature,
-Journal, Distribution, Kiosk.
+Journal, Distribution, GNSS Status, Kiosk.
 
 - A page's charts read their tables over one range and are drawn over
   it, not fitted to their own times: fitted, one source's measurements
@@ -595,7 +603,9 @@ directly.  In this order, each its own change:
    apu-0 the pulse goes to the NIC's pin, not to gpsd, which so has
    none to report.  The Refclocks page charts each receiver's
    satellites used and seen, PDOP and TDOP, and shades `fix_lost` to
-   `fix_regained` and `gpsd_down` to `gpsd_up`.
+   `fix_regained` and `gpsd_down` to `gpsd_up`.  The GNSS Status page
+   gives each receiver's newest report, from the same rows, over the
+   last five minutes.
 4. **Steps seen on the clock**, beside `makestep`'s rule: the
    realtime clock moved against boot time between polls by more than
    10% of the time between them, the most Linux's tick adjustment

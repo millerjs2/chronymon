@@ -1,0 +1,303 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>chronymon: GNSS status</title>
+
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css"
+      integrity="sha384-IfV0B7MIOYuO95kO9G5ySKPz/85zqFNOAs8iy4tkK5zd9izhJAB8b7lHrwYqqmYE"
+      crossorigin="anonymous">
+
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<style>
+  .sky-wrap { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: flex-start; margin-top: 12px; }
+  svg.sky { width: 240px; height: 240px; flex: none; }
+  svg.sky .ring { fill: none; stroke: var(--line); }
+  svg.sky .compass { fill: var(--dim); font-size: 11px; text-anchor: middle; }
+  svg.sky .sat { fill: hsl(var(--hue) 80% 55%); stroke: hsl(var(--hue) 80% 55%); stroke-width: 2; }
+  svg.sky .sat:not(.used) { fill: none; }
+  .down { color: var(--warn); }
+</style>
+
+<div class="panel" id="status"><span class="muted">connecting...</span></div>
+
+<nav class="panel nav">
+  <a href="/">Live</a>
+  <a href="/sources">Sources</a>
+  <a href="/refclocks">Refclocks</a>
+  <a href="/temperature">Temperature</a>
+  <a href="/journal">Journal</a>
+  <a href="/distribution">Distribution</a>
+  <a href="/gnss" aria-current="page">GNSS Status</a>
+</nav>
+
+<div class="panel">
+  <div class="controls">
+    <h2>GNSS now, from gpsd</h2>
+  </div>
+  <div id="live" class="muted">connecting...</div>
+</div>
+
+<div class="panel">
+  <div class="controls">
+    <h2>GNSS history, from the database</h2>
+    <span class="grow"></span>
+    <span id="ranges"></span>
+  </div>
+  <div id="receivers" class="muted"></div>
+  <div id="charts" class="stack"></div>
+  <div id="readout"></div>
+  <div id="note-tip"></div>
+  <div id="note"></div>
+</div>
+
+<footer id="colophon"></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js"
+        integrity="sha384-Gx3t0zdBAuQOuvvmaLZj7HKEiSgWTAs+VdtNY7wt19QDPTDQjFIwAuXDj0zeN00c"
+        crossorigin="anonymous"></script>
+<script src="/common.js"></script>
+<script src="/charts.js"></script>
+<script>
+"use strict";
+
+readRange(3600);
+
+const TABLE = "gnss";
+// The charts, as Refclocks draws each receiver's.
+const COLUMNS = ["mode", "satellites_used", "satellites_seen", "pdop", "tdop"];
+// The newest report's columns.  gpsd sends a row when its fix changes and
+// at least once a minute while it runs, so LATEST_SECONDS holds one
+// whenever the receiver is up.
+const LATEST_COLUMNS = ["mode", "status", "satellites_used", "satellites_seen", "pdop", "tdop"];
+const LATEST_SECONDS = 300;
+// A report older than this is shown in amber.
+const STALE_SECONDS = 60;
+
+// gpsd's fix modes, from a TPV report's `mode`: 0 and 1 are no fix.
+const FIX_MODES = ["no mode yet", "no fix", "2D fix", "3D fix"];
+// gpsd's TPV status, from its `status`, as short names for a tile.  7 is
+// time only with a surveyed position, the state once a survey-in
+// finishes (gpsd's gps.py STATUS_* constants).
+const FIX_STATUSES = [
+  "unknown", "GPS", "DGPS", "RTK fix", "RTK float", "dead reckoning",
+  "GNSS DR", "surveyed", "simulated", "PPS",
+];
+// Status 0 and 1 say no more than the mode does.
+const MODE_ONLY_STATUS = 1;
+const SURVEYED = 7;
+const FULL_FIX = 3;
+
+const stack = {
+  container: "charts",
+  readout: "readout",
+  note: "note",
+  sync: haveUplot ? uPlot.sync("chronymon") : null,
+  charts: [],
+  marks: [],
+};
+
+// The newest non-empty point of `column` in `got`: its value and its
+// time, or null when the range holds none.
+function newest(got, column) {
+  const plot = got.plots.find((p) => p.column === column);
+  if (!plot) return null;
+  for (let n = plot.mean.length - 1; n >= 0; n--) {
+    if (plot.mean[n] != null) return { value: plot.mean[n], at: got.at[n] };
+  }
+  return null;
+}
+
+// The fix in words: the status where it says more than the mode does.
+function fixWords(mode, status) {
+  const code = status == null ? null : Math.round(status.value);
+  if (code > MODE_ONLY_STATUS) return FIX_STATUSES[code] ?? "unknown";
+  return FIX_MODES[Math.round(mode.value)] ?? "unknown";
+}
+
+// One receiver's readings, from the newest report in `got`, and its
+// figures as tiles.
+function receiverCard(name, got, now) {
+  const mode = newest(got, "mode");
+  const status = newest(got, "status");
+  const used = newest(got, "satellites_used");
+  const seen = newest(got, "satellites_seen");
+  const pdop = newest(got, "pdop");
+  const tdop = newest(got, "tdop");
+  const reported = mode ? mode.at : null;
+  const surveyed = status != null && Math.round(status.value) === SURVEYED;
+  const tiles = [
+    {
+      k: "fix",
+      v: mode ? fixWords(mode, status) : "no report",
+      tone: !mode || (Math.round(mode.value) < FULL_FIX && !surveyed) ? "warn" : null,
+    },
+    { k: "satellites used", v: used ? `${Math.round(used.value)} of ${seen ? Math.round(seen.value) : "?"}` : "none" },
+    { k: "PDOP", v: pdop ? fixed(pdop.value, 1) : "none" },
+    { k: "TDOP", v: tdop ? fixed(tdop.value, 1) : "none" },
+    {
+      k: "last report",
+      v: reported === null ? `none in ${LATEST_SECONDS / 60} min` : `${age(now - reported)} ago`,
+      tone: reported === null || now - reported > STALE_SECONDS ? "warn" : null,
+    },
+  ];
+  return `<section class="receiver"><h3>${esc(name)}</h3>` +
+    `<div class="readings">${tiles.map(statTile).join("")}</div></section>`;
+}
+
+// gpsd's constellations, by gnssid; an id not listed is shown by number.
+const CONSTELLATIONS = ["GPS", "SBAS", "Galileo", "BeiDou", "IMES", "QZSS", "GLONASS", "NavIC"];
+// Each constellation's hue in the sky plot, in the same order.
+const CONSTELLATION_HUES = [210, 40, 150, 290, 0, 330, 20, 180];
+// gpsd's satellite health, by its number.
+const HEALTH = ["unknown", "healthy", "unhealthy"];
+// The live panel asks again this often, in ms, and the sky plot is this
+// many px square.
+const LIVE_EVERY = 2000;
+const SKY_SIZE = 240;
+
+function constellation(id) {
+  return CONSTELLATIONS[id] ?? `gnssid ${id}`;
+}
+
+// The sky plot: north up, the horizon at the edge and the zenith at the
+// centre.  A used satellite is filled, one in view but not used hollow.
+function skyPlot(satellites) {
+  const mid = SKY_SIZE / 2;
+  const radius = mid - 14;
+  // The distance from the centre of a satellite at `el` degrees up.
+  const distance = (el) => (radius * (90 - el)) / 90;
+  const rings = [0, 30, 60].map((el) =>
+    `<circle class="ring" cx="${mid}" cy="${mid}" r="${distance(el)}"/>`);
+  const points = satellites
+    .filter((s) => s.az != null && s.el != null)
+    .map((s) => {
+      const bearing = (s.az * Math.PI) / 180;
+      const x = mid + distance(s.el) * Math.sin(bearing);
+      const y = mid - distance(s.el) * Math.cos(bearing);
+      const name = `${constellation(s.gnssid)} ${s.PRN}: ${s.el}\u00b0 up, ${s.az}\u00b0 from north${s.used ? ", used" : ""}`;
+      const hue = CONSTELLATION_HUES[s.gnssid] ?? 0;
+      return `<circle class="sat${s.used ? " used" : ""}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" style="--hue:${hue}"><title>${esc(name)}</title></circle>`;
+    });
+  return `<svg class="sky" viewBox="0 0 ${SKY_SIZE} ${SKY_SIZE}" role="img" aria-label="sky plot">` +
+    rings.join("") +
+    `<text class="compass" x="${mid}" y="11">N</text>` +
+    `<text class="compass" x="${SKY_SIZE - 8}" y="${mid + 4}">E</text>` +
+    `<text class="compass" x="${mid}" y="${SKY_SIZE - 3}">S</text>` +
+    `<text class="compass" x="8" y="${mid + 4}">W</text>` +
+    points.join("") + "</svg>";
+}
+
+// The satellites, the used ones first.
+function satelliteTable(satellites) {
+  if (!satellites.length) return `<p class="muted">no satellites listed yet</p>`;
+  const rows = [...satellites].sort((a, b) =>
+    (b.used ? 1 : 0) - (a.used ? 1 : 0) || (a.gnssid ?? 0) - (b.gnssid ?? 0) || (a.PRN ?? 0) - (b.PRN ?? 0));
+  const body = rows.map((s) =>
+    `<tr><td>${esc(constellation(s.gnssid))}</td><td>${s.PRN ?? ""}</td>` +
+    `<td>${s.el ?? "\u2014"}</td><td>${s.az ?? "\u2014"}</td><td>${s.ss ?? "\u2014"}</td>` +
+    `<td>${s.used ? "yes" : "no"}</td><td>${esc(HEALTH[s.health] ?? "unknown")}</td></tr>`).join("");
+  return `<table class="numbers"><tr><th>constellation</th><th>PRN</th><th>elevation</th>` +
+    `<th>azimuth</th><th>C/N0</th><th>used</th><th>health</th></tr>${body}</table>`;
+}
+
+// One receiver's fix, position and errors as tiles, its sky and its
+// satellites, from the newest TPV and SKY gpsd reported.
+function receiverLive(d) {
+  const tpv = d.tpv ?? {};
+  const sky = d.sky ?? {};
+  const mode = tpv.mode == null ? null : { value: tpv.mode };
+  const status = tpv.status == null ? null : { value: tpv.status };
+  const surveyed = status != null && Math.round(status.value) === SURVEYED;
+  const none = "none";
+  const tiles = [
+    {
+      k: "fix",
+      v: mode ? fixWords(mode, status) : "no report",
+      tone: !mode || (Math.round(mode.value) < FULL_FIX && !surveyed) ? "warn" : null,
+    },
+    { k: "latitude", v: tpv.lat == null ? none : fixed(tpv.lat, 6) },
+    { k: "longitude", v: tpv.lon == null ? none : fixed(tpv.lon, 6) },
+    { k: "altitude, MSL", v: tpv.altMSL == null ? none : `${fixed(tpv.altMSL, 1)} m` },
+    { k: "error, horizontal", v: tpv.eph == null ? none : `${fixed(tpv.eph, 2)} m` },
+    { k: "error, vertical", v: tpv.epv == null ? none : `${fixed(tpv.epv, 2)} m` },
+    { k: "satellites used", v: sky.uSat == null ? none : `${sky.uSat} of ${sky.nSat ?? "?"}` },
+    { k: "PDOP", v: sky.pdop == null ? none : fixed(sky.pdop, 1) },
+    { k: "HDOP", v: sky.hdop == null ? none : fixed(sky.hdop, 1) },
+    { k: "TDOP", v: sky.tdop == null ? none : fixed(sky.tdop, 1) },
+    {
+      k: "last report",
+      v: d.tpv_age == null ? "none" : `${age(d.tpv_age)} ago`,
+      tone: d.tpv_age == null || d.tpv_age > STALE_SECONDS ? "warn" : null,
+    },
+  ];
+  const satellites = sky.satellites ?? [];
+  return `<section class="receiver"><h3>${esc(d.device)}</h3>` +
+    `<div class="readings">${tiles.map(statTile).join("")}</div>` +
+    `<div class="sky-wrap">${skyPlot(satellites)}${satelliteTable(satellites)}</div></section>`;
+}
+
+// The live panel's content, from /api/gnss/live.
+function liveHtml(live) {
+  if (live.error) return `<p class="down">the server did not answer: ${esc(live.error)}</p>`;
+  if (!live.configured) return `<p class="muted">this server reads no gpsd: start it with --gpsd ADDRESS.</p>`;
+  if (!live.up) {
+    const why = live.down ? `: ${esc(live.down)}` : "";
+    return `<p class="down">gpsd at ${esc(live.address)} is not answering${why}; trying again.</p>`;
+  }
+  if (!live.devices.length) return `<p class="muted">gpsd at ${esc(live.address)} has no receiver reporting yet.</p>`;
+  return live.devices.map(receiverLive).join("");
+}
+
+// The live panel, asked for again every LIVE_EVERY.
+async function liveTick() {
+  showHtml($("live"), liveHtml(await getJson("/api/gnss/live")));
+  setTimeout(liveTick, LIVE_EVERY);
+}
+
+async function load(signal) {
+  const devices = await ask(`/api/keys?table=${TABLE}`, signal, HISTORY_TIMEOUT);
+  if (!devices.length) {
+    showHtml($("receivers"), esc("No gpsd reports are recorded: chronymond reads gpsd only with --gpsd ADDRESS."));
+    clearStack(stack, "no gpsd reports");
+    return;
+  }
+  const now = Date.now() / 1000;
+  const latestBounds = { from: now - LATEST_SECONDS, to: now, seconds: LATEST_SECONDS };
+  const latest = await Promise.all(devices.map((d) =>
+    readHistory(signal, TABLE, LATEST_COLUMNS, d.name, null, latestBounds)));
+  showHtml($("receivers"), latest.map((got, n) => receiverCard(devices[n].name, got, now)).join(""));
+  if (!haveUplot) {
+    clearStack(stack, NO_UPLOT);
+    return;
+  }
+  const { from, to } = rangeBounds();
+  const events = await eventsFor(signal, from, to);
+  stack.marks = events.marks;
+  const reads = await readTogether(devices.map((d) => (bounds) =>
+    readHistory(signal, TABLE, COLUMNS, d.name, null, bounds)));
+  // A chart per receiver and column, each against its own times.
+  const drawn = devices.flatMap((d, n) =>
+    chartsOf(TABLE, reads[n].plots).map((c) => ({
+      ...c,
+      x: reads[n].at,
+      title: `${d.name}: ${label(c.column)}`,
+      lines: c.lines.map((l) => ({ ...l, name: d.name })),
+    })));
+  const span = spanOf(reads);
+  drawStack(stack, { x: [], span, drawn, bands: journalBands(events.events, span.from, span.to, troublesNow()) },
+    "no gpsd reports in this range");
+}
+
+liveTick();
+rangeControl($("ranges"), soon);
+addEventListener("resize", soon);
+content({
+  floor: 5,
+  clear(why) {
+    clearStack(stack, why);
+  },
+  load,
+});
+</script>

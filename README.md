@@ -5,12 +5,15 @@
 > PTP hardware clock disciplined by a GNSS receiver. It exists because those
 > units need two things upstream does not have, and it is not a release.
 >
-> It is upstream chronymon 1.5.2-dev1 (`58a981e`) plus two commits:
+> It is upstream chronymon 1.5.2-dev1 (`58a981e`) plus three commits:
 >
 > - **power logging**: `CHRONYMOND_POWER` records the SoC's power from a
 >   sysfs file (the `fam15h_power` driver), averaged, in `power_sample`, and
 >   the Temperature page charts it;
-> - **a light theme**, beside the dark one, chosen by the system or the nav.
+> - **a light theme**, beside the dark one, chosen by the system or the nav;
+> - **a GNSS Status page**, the last tab of the nav: gpsd's live fix,
+>   position, sky and satellites, read by chronymon-web from `--gpsd`, and
+>   each receiver's DOP and satellite history from the database.
 >
 > The units' own setup is not in this repository. Upstream is
 > [charlieh0tel/chronymon](https://github.com/charlieh0tel/chronymon).

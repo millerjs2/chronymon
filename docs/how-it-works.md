@@ -250,6 +250,13 @@ answers again.
 The Refclocks page charts each receiver's satellites used and seen,
 PDOP and TDOP, and shades the spans without a fix and with gpsd down.
 
+The GNSS Status page's live panel shows gpsd's newest reports as they arrive:
+the fix (the surveyed state where status 7 says so), the position and its
+errors, the dilutions, a sky plot and the satellites.  chronymon-web reads
+them itself, from `--gpsd` (`CHRONYMON_WEB_GPSD`), and keeps only the newest in memory: they are not
+recorded.  Below it, the page charts each receiver's satellites, PDOP and TDOP
+from the database over the range, as Refclocks does.
+
 ## Power
 
 `CHRONYMOND_POWER` names a sysfs file that reports the SoC's power in

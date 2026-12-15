@@ -14,6 +14,7 @@ const PAGES = [
   { path: "/temperature", name: "Temperature" },
   { path: "/journal", name: "Journal" },
   { path: "/distribution", name: "Distribution" },
+  { path: "/gnss", name: "GNSS Status" },
 ];
 
 // The synthetic sources: chronyd's now, and the removed ntp3.
@@ -124,6 +125,7 @@ test("Every stack: its charts share one time axis, the range's, to its end", asy
     `/source?source=${nmea}&last=86400`,
     `/source?source=${nmea}&last=all`,
     "/refclocks?last=86400",
+    "/gnss?last=86400",
     "/temperature?last=86400",
     "/kiosk?last=86400",
   ]) {

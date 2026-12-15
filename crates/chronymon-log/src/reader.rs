@@ -315,6 +315,7 @@ impl Table {
             Self::TempcompSample => &["temperature", "compensation"],
             Self::Gnss => &[
                 "mode",
+                "status",
                 "satellites_used",
                 "satellites_seen",
                 "gdop",
